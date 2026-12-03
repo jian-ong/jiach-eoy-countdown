@@ -22,6 +22,8 @@
   h1 { display:flex; flex-direction:column; gap:12px; }
   #sub { margin-top:16px; color:var(--rose); }
   #scene { display:block; width:100%; max-width:480px; margin:18px auto; image-rendering:pixelated; }
+  #work { display:flex; flex-wrap:wrap; justify-content:center; gap:8px 12px; width:fit-content; max-width:100%; margin:0 auto 22px; padding:10px 14px; background:#eef2e8; box-shadow:0 0 0 3px var(--sage); }
+  #work[hidden] { display:none; }
   #timer { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; }
   .box { background:var(--cream); padding:16px 4px 12px; box-shadow:inset 0 -6px 0 var(--blush), 0 0 0 3px var(--ink); }
   .box .label { margin-top:10px; color:var(--rose); }
@@ -39,6 +41,7 @@
   <h1 aria-label="Jiach's EOY Countdown"><span id="t1"></span><span id="t2"></span></h1>
   <div id="sub"></div>
   <canvas id="scene" width="96" height="58" role="img" aria-label="A relaxed pixel capybara with a tiny orange on its head, next to a mug"></canvas>
+  <div id="work"><span id="w1"></span><span id="w2"></span></div>
   <div id="timer" role="timer">
     <div class="box"><div id="d"></div><div class="label" data-l="DAYS"></div></div>
     <div class="box"><div id="h"></div><div class="label" data-l="HOURS"></div></div>
@@ -153,11 +156,42 @@ function draw(tick) {
   if (done) for (let i = 0; i < 18; i++) rect(i%2 ? "#e9bcbc" : "#bccbb0", (i*37 + tick) % 94, (i*13 + tick*2) % 46, 2, 2);
 }
 
+// ---- work days left (Mon to Fri, finishing 5pm Melbourne time) ----
+const DAY = 86400000, OFFSET = 11 * 3600000;
+function workDaysLeft(now) {
+  const local = new Date(now + OFFSET); // read with getUTC* to get Melbourne time
+  let day = Math.floor((now + OFFSET) / DAY);
+  if (local.getUTCHours() >= 17) day++; // today is done after 5pm
+  let count = 0;
+  for (; day <= Math.floor((TARGET + OFFSET) / DAY); day++) {
+    const weekday = new Date(day * DAY).getUTCDay();
+    if (weekday !== 0 && weekday !== 6) count++;
+  }
+  return count;
+}
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+function workText(now) {
+  if (now >= TARGET) return null;
+  if (TARGET - now <= 17 * 3600000) return ["Last work day!", ""];
+  const n = workDaysLeft(now), weeks = Math.floor(n / 5), days = n % 5;
+  if (weeks && days) return [plural(weeks, "week") + " and", plural(days, "work day") + " left"];
+  return [(weeks ? plural(weeks, "week") : plural(days, "work day")) + " left", ""];
+}
+function updateWork(now) {
+  const text = workText(now);
+  $("work").hidden = !text;
+  if (!text) return;
+  write($("w1"), text[0], 2);
+  write($("w2"), text[1], 2);
+  $("w2").hidden = !text[1];
+}
+
 // ---- countdown ----
 const pad = n => String(n).padStart(2,"0");
 function update() {
   const now = Date.now(), left = Math.max(0, TARGET - now);
   const t = Math.ceil(left / 1000);
+  updateWork(now);
   write($("d"), pad(Math.floor(t/86400)), 6);
   write($("h"), pad(Math.floor(t/3600)%24), 6);
   write($("m"), pad(Math.floor(t/60)%60), 6);
